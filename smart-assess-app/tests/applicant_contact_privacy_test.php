@@ -68,7 +68,7 @@ $pdo = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $dbHos
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 $tables = ['roles', 'users', 'clients', 'requests', 'request_documents', 'document_validation', 'request_status_log',
-    'audit_log', 'announcements', 'settings', 'user_sessions', 'notifications', 'document_types', 'transfer_types'];
+    'audit_log', 'announcements', 'settings', 'user_sessions', 'notifications', 'document_types', 'transfer_types', 'request_draft_rate'];
 foreach ($tables as $table) {
     $pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -99,6 +99,8 @@ $schema = [
     "CREATE TABLE announcements (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(200) NOT NULL, body TEXT NOT NULL, author VARCHAR(150) NOT NULL DEFAULT '',
         audience VARCHAR(20) NOT NULL DEFAULT 'both', start_date DATE NULL, end_date DATE NULL, image_url VARCHAR(255) NULL, status VARCHAR(20) NOT NULL DEFAULT 'Draft',
         scheduled_at DATETIME NULL, published_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE request_draft_rate (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, client_hash CHAR(64) NOT NULL, bucket VARCHAR(20) NOT NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_draft_rate (client_hash, bucket, created_at))",
     "CREATE TABLE settings (setting_key VARCHAR(80) PRIMARY KEY, setting_value TEXT NULL)",
     "CREATE TABLE document_types (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, description TEXT NULL, active TINYINT(1) NOT NULL DEFAULT 1)",
     "CREATE TABLE transfer_types (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, description TEXT NULL, active TINYINT(1) NOT NULL DEFAULT 1)",

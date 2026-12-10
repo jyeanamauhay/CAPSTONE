@@ -39,6 +39,9 @@ if (PHP_SAPI !== 'cli' && !defined('SA_NO_SESSION')) {
     sa_start_session();
 }
 
+// Security headers (clickjacking, MIME sniffing, HSTS, no PHP version) on every page.
+require_once __DIR__ . '/security-headers.php';
+
 /** True when $table has $column (cached per request). Lets new code work
  *  before and after an additive migration has been applied. */
 function sa_has_column(string $table, string $column): bool

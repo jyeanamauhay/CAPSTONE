@@ -130,7 +130,7 @@ $pdo = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $dbHos
 $pdo->exec("SET time_zone = '+08:00'");
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 foreach (['ai_processor_settings', 'ai_remote_nonces', 'ai_remote_events', 'ai_remote_downloads', 'request_document_views', 'deadlock_probe', 'deadlock_filler', 'deadlock_conn', 'ai_verification_jobs', 'terms_acceptances', 'roles', 'users', 'clients', 'requests', 'request_documents', 'document_validation', 'request_status_log',
-    'audit_log', 'announcements', 'settings', 'user_sessions', 'notifications', 'document_types', 'transfer_types'] as $table) {
+    'audit_log', 'announcements', 'settings', 'user_sessions', 'notifications', 'document_types', 'transfer_types', 'request_draft_rate'] as $table) {
     $pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -160,6 +160,8 @@ foreach ([
     "CREATE TABLE announcements (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(200) NOT NULL, body TEXT NOT NULL, author VARCHAR(150) NOT NULL DEFAULT '',
         audience VARCHAR(20) NOT NULL DEFAULT 'both', start_date DATE NULL, end_date DATE NULL, image_url VARCHAR(255) NULL, status VARCHAR(20) NOT NULL DEFAULT 'Draft',
         scheduled_at DATETIME NULL, published_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB",
+    "CREATE TABLE request_draft_rate (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, client_hash CHAR(64) NOT NULL, bucket VARCHAR(20) NOT NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_draft_rate (client_hash, bucket, created_at))",
     "CREATE TABLE settings (setting_key VARCHAR(80) PRIMARY KEY, setting_value TEXT NULL) ENGINE=InnoDB",
     "CREATE TABLE user_sessions (id INT AUTO_INCREMENT PRIMARY KEY, user_type VARCHAR(10) NOT NULL, user_id INT NOT NULL, ip_address VARCHAR(64) NULL,
         user_agent VARCHAR(255) NULL, login_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, logout_at DATETIME NULL) ENGINE=InnoDB",

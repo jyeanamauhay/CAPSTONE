@@ -6,6 +6,8 @@ declare(strict_types=1);
  * or login code, so they stay available to anyone without signing in.
  */
 
+require_once __DIR__ . '/security-headers.php';
+
 function sa_legal_header(string $title, string $description, string $updated): void
 {
     header('Content-Type: text/html; charset=UTF-8');
