@@ -50,7 +50,7 @@ $pdo->exec("USE `{$dbName}`");
 
 // Minimal schema, matching the production definitions of these tables.
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['activity_logs', 'audit_log', 'user_sessions', 'users', 'roles'] as $table) {
+foreach (['activity_logs', 'audit_log', 'user_sessions', 'users', 'roles', 'request_draft_rate'] as $table) {
     $pdo->exec("DROP TABLE IF EXISTS `{$table}`");
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -81,6 +81,10 @@ $pdo->exec("CREATE TABLE audit_log (
     id INT AUTO_INCREMENT PRIMARY KEY, actor_type ENUM('client','staff','admin','head','system') NOT NULL,
     actor_id INT NULL, actor_name VARCHAR(150) NOT NULL, action VARCHAR(120) NOT NULL, target VARCHAR(150) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE {$collation}");
+$pdo->exec("CREATE TABLE request_draft_rate (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, client_hash CHAR(64) NOT NULL, bucket VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_draft_rate (client_hash, bucket, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE {$collation}");
 $pdo->exec("CREATE TABLE activity_logs (
     id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NULL, actor_name VARCHAR(150) NULL, action VARCHAR(200) NOT NULL,
@@ -186,7 +190,7 @@ $check('edit: every other field unchanged (email stays NULL)', $withoutHash($aft
 $check('edit: password hash changed', $after['password_hash'] !== $before['password_hash']);
 $check('edit: new password works', $login('test.staff', 'Brand-New-Pass-2026')[1] === 200);
 $before = $row($headId);
-[$code] = $admin->post('edit_account', ['password' => 'Head-New-Pass-2026'] + $editForm($headId));
+[$code] = $admin->post('edit_account', ['password' => 'Bantay-New-Pass-2026'] + $editForm($headId));
 $check('edit: password-only change of a NULL-email Head succeeds, fields unchanged', $code === 200 && $withoutHash($row($headId)) === $withoutHash($before), $code);
 [$code] = $admin->post('edit_account', ['positionTitle' => 'Records Officer'] + $editForm($staffId));
 $check('edit: position change saved', $code === 200 && $row($staffId)['position_title'] === 'Records Officer', $row($staffId)['position_title']);
@@ -203,14 +207,15 @@ $check('edit: duplicate email differing only in case -> 409', $code === 409, $co
 [$code, $r] = $admin->post('edit_account', ['username' => 'TEST.ADMIN'] + $editForm($staffId));
 $check('edit: duplicate username (different case) -> 409 with clear message', $code === 409 && str_contains((string) ($r['error'] ?? ''), 'username is already used'), [$code, $r]);
 $check("schema collation is {$collation}", $pdo->query("SELECT COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email'")->fetchColumn() === $collation);
-foreach (['invalid email' => ['email' => 'nope'], 'short password' => ['password' => 'short'], 'bad username' => ['username' => 'a b'],
+foreach (['invalid email' => ['email' => 'nope'], 'short password' => ['password' => 'short'], 'common password' => ['password' => 'Password12345!'],
+          'password with own name' => ['password' => 'TestStaff-2026-x'], 'bad username' => ['username' => 'a b'],
           'invalid status' => ['status' => 'gone'], 'empty name' => ['fullName' => ' ']] as $label => $override) {
     [$code] = $admin->post('edit_account', $override + $editForm($staffId));
     $check("edit: invalid input ({$label}) -> 422", $code === 422, $code);
 }
 [$code] = $admin->post('edit_account', ['id' => '999999'] + $editForm($staffId));
 $check('edit: unknown account -> 404', $code === 404, $code);
-[$code, $r] = $admin->post('create_account', ['fullName' => 'New Clerk', 'username' => 'new.clerk', 'password' => 'Clerk-Pass-2026',
+[$code, $r] = $admin->post('create_account', ['fullName' => 'New Clerk', 'username' => 'new.clerk', 'password' => 'Tanggapan-Pass-2026',
     'email' => '', 'contact' => '9170000009', 'role' => 'staff', 'positionTitle' => 'Assessment Clerk']);
 $newId = (int) ($r['data']['user_id'] ?? 0);
 $check('create: blank email stored as NULL', $code === 200 && $newId > 0 && $row($newId)['email'] === null, [$code, $r]);

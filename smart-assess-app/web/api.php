@@ -8,6 +8,31 @@ require_once __DIR__ . '/terms-acceptance.php';
 require_once dirname(__DIR__) . '/app/services/DocumentRequirements.php';
 // Only for OcrService::MAX_IMAGE_PIXELS, so uploads and OCR share one image size limit.
 require_once dirname(__DIR__) . '/app/services/OcrService.php';
+// Sign-in lockout after repeated failures, and the password rule for every account.
+require_once dirname(__DIR__) . '/app/services/LoginThrottle.php';
+require_once dirname(__DIR__) . '/app/services/PasswordPolicy.php';
+
+function sa_login_throttle(): LoginThrottle
+{
+    return new LoginThrottle(sa_db(), substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 45));
+}
+
+/** Throws 422 with the reason when $password breaks the password rule. */
+function sa_assert_password_allowed(string $password, array $personal): void
+{
+    $problem = PasswordPolicy::problem($password, $personal);
+    if ($problem !== null) {
+        throw new SaHttpException(422, $problem . ' ' . PasswordPolicy::RULE_TEXT);
+    }
+}
+
+/** Spends the same time on an unknown username as on a wrong password, so timing does not reveal which accounts exist. */
+function sa_dummy_password_check(string $password): void
+{
+    static $hash = null;
+    $hash ??= password_hash('smart-assess-no-such-account', PASSWORD_DEFAULT);
+    password_verify($password, $hash);
+}
 
 /** Short random reference shown to the user and written to the log, so a
  *  reported error can be matched to its diagnostic entry. */
@@ -67,6 +92,7 @@ function sa_default_error_message(int $status): string
         404 => 'That item no longer exists or this action is not available. Reload the page and try again.',
         405 => 'The request was not sent correctly. Reload the page and try again.',
         413 => 'The upload is too large.',
+        429 => 'Too many attempts. Wait a few minutes and try again.',
         422 => 'Some information is missing or invalid. Check the form and try again.',
         default => 'The server could not complete this request.',
     };
@@ -449,11 +475,18 @@ function sa_login_client(array $data): array
         "SELECT id, first_name, last_name, email, contact_number, password_hash
          FROM clients WHERE email = :email AND status = 'Active' LIMIT 1"
     );
+    $throttle = sa_login_throttle();
+    $throttle->assertAllowed('client', $email);
     $stmt->execute(['email' => $email]);
     $client = $stmt->fetch();
+    if (!$client) {
+        sa_dummy_password_check($password);
+    }
     if (!$client || !password_verify($password, $client['password_hash'])) {
+        $throttle->recordFailure('client', $email);
         throw new SaHttpException(401);
     }
+    $throttle->recordSuccess('client', $email);
 
     sa_close_user_session('sa_client_session_id');
     sa_close_user_session('sa_internal_session_id');
@@ -475,9 +508,10 @@ function sa_register_client(array $data): array
     $email = strtolower((string) sa_text($data, 'email', 150, true));
     $contact = sa_text($data, 'contact_number', 20);
     $password = (string) ($data['password'] ?? '');
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 10 || strlen($password) > 4096) {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new SaHttpException(422);
     }
+    sa_assert_password_allowed($password, [$email, $first, $last]);
     $pdo = sa_db();
     try {
         $stmt = $pdo->prepare(
@@ -2749,9 +2783,7 @@ function sa_admin_user_change(array $data, string $action): array
         $email = sa_account_email($data);
         $password = (string) ($data['password'] ?? '');
         $role = sa_normalize_role($data['role_id'] ?? null);
-        if (strlen($password) < 10 || strlen($password) > 4096) {
-            throw new SaHttpException(422, 'The password must be at least 10 characters.');
-        }
+        sa_assert_password_allowed($password, [$username, $email, $name]);
         if (!in_array($role, [2, 3, 4], true)) {
             throw new SaHttpException(422, 'Choose a valid role.');
         }
@@ -2833,8 +2865,10 @@ function sa_admin_user_change(array $data, string $action): array
             $new['position_title'] = sa_text($data, 'position_title', 80);
         }
         $password = (string) ($data['password'] ?? '');
-        if ($password !== '' && (strlen($password) < 10 || strlen($password) > 4096)) {
-            throw new SaHttpException(422, 'The new password must be at least 10 characters, or leave it blank to keep the current one.');
+        if ($password !== '') {
+            sa_assert_password_allowed($password, [
+                $new['username'] ?? $current['username'] ?? '', $new['email'] ?? $current['email'] ?? '', $new['name'] ?? $current['name'] ?? '',
+            ]);
         }
         if ($targetId === (int) $actor['id'] &&
             ((isset($new['status']) && $new['status'] !== 'Active') || (isset($new['role_id']) && $new['role_id'] !== 3))) {
@@ -2969,8 +3003,10 @@ function sa_internal_update_profile(array $data): array
         $new['position_title'] = sa_text($data, 'position_title', 80);
     }
     $newPassword = (string) ($data['new_password'] ?? '');
-    if ($newPassword !== '' && (strlen($newPassword) < 10 || strlen($newPassword) > 4096)) {
-        throw new SaHttpException(422, 'The new password must be at least 10 characters, or leave it blank to keep your current one.');
+    if ($newPassword !== '') {
+        sa_assert_password_allowed($newPassword, [
+            $new['username'] ?? $stored['username'], $new['email'] ?? $stored['email'] ?? '', $new['name'] ?? $stored['name'],
+        ]);
     }
     if ($newPassword !== '') {
         $currentPassword = (string) ($data['current_password'] ?? '');
@@ -3532,12 +3568,19 @@ try {
                  WHERE u.username = :username AND u.status = 'Active'
                    AND u.archived_at IS NULL AND u.deleted_at IS NULL LIMIT 1"
             );
+            $throttle = sa_login_throttle();
+            $throttle->assertAllowed('internal', (string) $username);
             $stmt->execute(['username' => $username]);
             $user = $stmt->fetch();
+            if (!$user) {
+                sa_dummy_password_check($password);
+            }
             if (!$user || !password_verify($password, $user['password_hash']) ||
                 !in_array((int) $user['role_id'], [2, 3, 4], true)) {
+                $throttle->recordFailure('internal', (string) $username);
                 throw new SaHttpException(401);
             }
+            $throttle->recordSuccess('internal', (string) $username);
             sa_close_user_session('sa_internal_session_id');
             sa_close_user_session('sa_client_session_id');
             unset($_SESSION['sa_client_id'], $_SESSION['sa_client_session_id']);
