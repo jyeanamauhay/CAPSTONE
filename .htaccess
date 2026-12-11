@@ -3,6 +3,8 @@
 # docs/, vendor/, root images) is rewritten into web/, where it does not exist.
 Options -Indexes
 RewriteEngine On
+# PHP writes its error log (error_log) next to the scripts, inside web/: never serve it or any .log file.
+RewriteRule (^|/)(error_log|[^/]*\.log)$ - [F,L]
 # Clean URLs (/internal, /terms) used on the old AWS server map to web/<name>.php.
 RewriteCond %{REQUEST_URI} !^/smart-assess-app/web/
 RewriteCond %{DOCUMENT_ROOT}/smart-assess-app/web/$1.php -f
