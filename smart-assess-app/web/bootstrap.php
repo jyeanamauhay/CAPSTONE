@@ -4,13 +4,34 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
-// Hostinger's LiteSpeed (from Dec 2026) passes .htaccess SetEnv values in $_SERVER only, not to
-// getenv(), which the app and its mailer/SMS read. Copy the app's own settings across. Clients cannot
-// set these names: request headers arrive as HTTP_*.
-foreach ($_SERVER as $name => $value) {
-    if (is_string($name) && is_string($value) && preg_match('/^(DB_(HOST|PORT|NAME|USER)|SMART_ASSESS_[A-Z0-9_]+|IPROG_[A-Z0-9_]+)$/', $name)
-        && getenv($name) === false) {
-        putenv($name . '=' . $value);
+// The app's settings (DB_*, SMART_ASSESS_*, IPROG_*) come from web/.htaccess SetEnv lines. Hostinger's
+// LiteSpeed (from Dec 2026) passes them only on a PHP process's first request, and then not even in
+// $_SERVER, so they are also read here from that file itself. A real environment value always wins.
+// Clients cannot set these names: request headers arrive as HTTP_*.
+sa_load_settings($_SERVER, __DIR__ . '/.htaccess');
+
+function sa_load_settings(array $server, string $htaccess): void
+{
+    $settingName = '/^(DB_(HOST|PORT|NAME|USER)|SMART_ASSESS_[A-Z0-9_]+|IPROG_[A-Z0-9_]+)$/';
+    $values = [];
+    foreach ($server as $name => $value) {
+        if (is_string($name) && is_string($value) && preg_match($settingName, $name)) {
+            $values[$name] = $value;
+        }
+    }
+    foreach (is_readable($htaccess) ? (file($htaccess, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+        if (preg_match('/^\s*SetEnv\s+(\S+)\s+(.*?)\s*$/', $line, $m) && preg_match($settingName, $m[1])) {
+            $value = $m[2];
+            if (strlen($value) >= 2 && $value[0] === '"' && str_ends_with($value, '"')) {
+                $value = substr($value, 1, -1);
+            }
+            $values[$m[1]] ??= $value;
+        }
+    }
+    foreach ($values as $name => $value) {
+        if (getenv($name) === false) {
+            putenv($name . '=' . $value);
+        }
     }
 }
 
