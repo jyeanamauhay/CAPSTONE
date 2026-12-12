@@ -4,6 +4,16 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+// Hostinger's LiteSpeed (from Dec 2026) passes .htaccess SetEnv values in $_SERVER only, not to
+// getenv(), which the app and its mailer/SMS read. Copy the app's own settings across. Clients cannot
+// set these names: request headers arrive as HTTP_*.
+foreach ($_SERVER as $name => $value) {
+    if (is_string($name) && is_string($value) && preg_match('/^(DB_(HOST|PORT|NAME|USER)|SMART_ASSESS_[A-Z0-9_]+|IPROG_[A-Z0-9_]+)$/', $name)
+        && getenv($name) === false) {
+        putenv($name . '=' . $value);
+    }
+}
+
 require_once dirname(__DIR__) . '/app/services/AiVerification.php';
 
 function sa_start_session(): void
