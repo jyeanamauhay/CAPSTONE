@@ -669,6 +669,66 @@ function sa_commit_submission(PDO $pdo, int $requestId, ?Closure $freshConnectio
     return 'unknown';
 }
 
+/**
+ * The applicant's identity for the one-request-per-day rule: the name (letters only, lower case, single spaces)
+ * and the mobile number (its last 10 digits), so spelling of spaces, case and the +63 or 0 prefix do not matter.
+ */
+function sa_identity_name(string ...$parts): string
+{
+    $text = mb_strtolower(implode(' ', array_filter($parts, static fn (string $p): bool => trim($p) !== '')), 'UTF-8');
+    $text = (string) preg_replace("/['’`-]+/u", '', $text);
+    $text = (string) preg_replace('/[^\p{L}\s]+/u', ' ', $text);
+    return trim((string) preg_replace('/\s+/u', ' ', $text));
+}
+
+function sa_identity_number(string $contact): string
+{
+    $digits = (string) preg_replace('/\D/', '', $contact);
+    return strlen($digits) > 10 ? substr($digits, -10) : $digits;
+}
+
+/**
+ * One request per applicant per day, across Document Requests and Land Transfer, and no new request while an
+ * earlier one is still open (any status other than Released). Returns the reason to refuse, or null.
+ * The check is serialised per mobile number with a named lock held until this request ends.
+ */
+function sa_duplicate_request_block(PDO $pdo, string $first, ?string $middle, string $last, string $contact): ?string
+{
+    $name = sa_identity_name($first, (string) $middle, $last);
+    $number = sa_identity_number($contact);
+    if ($name === '' || strlen($number) !== 10) {
+        return null;
+    }
+    $lock = $pdo->prepare('SELECT GET_LOCK(:name, 10)');
+    $lock->execute(['name' => 'sa-identity-' . $number]);
+    if ((int) $lock->fetchColumn() !== 1) {
+        throw new SaHttpException(503, 'Another request from this mobile number is being saved. Please try again in a moment.');
+    }
+    $stmt = $pdo->prepare(
+        "SELECT reference_no, status, first_name, middle_name, last_name
+           FROM requests
+          WHERE RIGHT(REGEXP_REPLACE(contact_number, '[^0-9]', ''), 10) = :number
+            AND (status <> 'Released' OR created_at >= CURDATE())
+          ORDER BY id DESC"
+    );
+    $stmt->execute(['number' => $number]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        if (sa_identity_name((string) $row['first_name'], (string) $row['middle_name'], (string) $row['last_name']) !== $name) {
+            continue;
+        }
+        if ($row['status'] !== 'Released') {
+            return 'You still have an open request (' . $row['reference_no'] . '). You can request again after it is released. Nothing was submitted.';
+        }
+    }
+    foreach ($rows as $row) {
+        if (sa_identity_name((string) $row['first_name'], (string) $row['middle_name'], (string) $row['last_name']) === $name) {
+            return 'You already submitted a request today (' . $row['reference_no'] . '). You can request again tomorrow. Nothing was submitted.';
+        }
+    }
+    return null;
+}
+
 function sa_submit_request(array $data): array
 {
     $flow = (string) ($data['flow'] ?? '');
@@ -863,6 +923,12 @@ function sa_submit_request(array $data): array
         if ($missingSides !== []) {
             throw new SaHttpException(422, 'Please upload clear photos of both the front and the back of your ID: ' . implode(', ', $missingSides)
                 . ' is missing. Nothing was submitted. If you do not see a place to upload it, please reload this page and try again.');
+        }
+        // One request per applicant per day, and none while an earlier one is still open.
+        $blockedReason = sa_duplicate_request_block($pdo, (string) $values['first_name'], $values['middle_name'] !== null ? (string) $values['middle_name'] : null,
+            (string) $values['last_name'], (string) $values['contact_number']);
+        if ($blockedReason !== null) {
+            throw new SaHttpException(422, $blockedReason);
         }
         // Server-side Terms and Conditions check (not just the checkbox).
         $termsAcceptanceId = sa_terms_require($pdo, $data, $flow);
