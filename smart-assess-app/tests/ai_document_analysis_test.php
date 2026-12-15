@@ -371,7 +371,7 @@ $png = static function (int $seed): string {
 $idPng = $png(1);
 $tdPng = $png(2);
 $blankPng = $png(3);
-$tdText = "REPUBLIC OF THE PHILIPPINES PROVINCE OF BATANGAS MUNICIPALITY OF MABINI\nTAX DECLARATION OF REAL PROPERTY\nARP No. 018-00045 Owner JUAN DELA CRUZ Location Poblacion Mabini Assessed Value 120,000";
+$tdText = "REPUBLIC OF THE PHILIPPINES PROVINCE OF BATANGAS MUNICIPALITY OF MABINI\nTAX DECLARATION OF REAL PROPERTY\nARP No. 018-00045 Owner JUAN DELA CRUZ Location Poblacion Mabini Assessed Value 120,000\nCertified true copy issued " . date('F j, Y') . ' by the Municipal Assessor';
 // The ID as OCR reads a card: lines, with its name label and license number (fictional), so its type is confirmed (version 5).
 $idCardText = "REPUBLIC OF THE PHILIPPINES\nDRIVER LICENSE\nLast Name, First Name, Middle Name\nDELA CRUZ, JUAN SANTOS\nLicense No. N01-12-345678\nAddress Mabini Batangas Date of Birth 1980";
 file_put_contents($ocrMap, json_encode(['text' => [md5($idPng) => $idCardText, md5($tdPng) => $tdText, md5($blankPng) => '']]));
