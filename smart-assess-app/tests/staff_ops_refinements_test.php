@@ -45,8 +45,9 @@ $check('information cards keep the card design and hover, without pointer or pre
 $docList = $between($html, 'function renderDocRequests(', "\n}\n");
 $landList = $between($html, 'function renderLandRequests(', "\n}\n");
 $check('Document Requests status filter does not offer Timed Out', str_contains($docList, "STATUS_ORDER.filter(function(s){ return s!=='Timed Out'; })"));
-$check('Timed Out stays a real status (status list, badge, server)', str_contains($html, "var STATUS_ORDER = ['Received','Processing','Approved','Rejected','Out for Release','Timed Out'];")
-    && str_contains($api, "\$validStatuses = ['Received', 'Processing', 'Approved', 'Rejected', 'Out for Release', 'Timed Out'];"));
+$check('Timed Out stays a real status (status list, badge, server)', str_contains($html, "var STATUS_ORDER = ['Received','Processing','Approved','Rejected','Out for Release','Released','Timed Out'];")
+    && str_contains($html, "'Timed Out':{cls:'amber'}")
+    && str_contains($api, "\$validStatuses = ['Received', 'Processing', 'Approved', 'Rejected', 'Out for Release', 'Released', 'Timed Out'];"));
 
 // ---- 3. Empty states without icons ----
 foreach (['Document Requests' => $docList, 'Land Transfer Requests' => $landList] as $page => $source) {
@@ -80,7 +81,7 @@ $check('the old static message placeholder is back', str_contains($html, 'placeh
 
 // ---- 7. Approve ----
 $detail = $between($html, 'function modalReqDetail(id, kind){', "\nfunction ");
-$check('Staff see Approve, which saves the existing Out for Release status', str_contains($detail, "['Out for Release','Approve']"));
+$check('Staff see Approve, which saves the existing Out for Release status', str_contains($html, "btn('Out for Release', 'Approve'"));
 $check('Approve still opens Send Updates with a pickup draft after the server confirms', str_contains($bridge, "if (data.status === 'Rejected' || data.status === 'Out for Release') {")
     && str_contains($bridge, "kind: wanted === 'Rejected' ? 'rejected' : 'release'") && str_contains($html, "category: 'Completion / Approval', topic: 'Ready for pickup: '+r.id, pickupDate: pickup,"));
 
@@ -145,6 +146,8 @@ $script = 'var state = {docRequests:[], landRequests:[]};'
     . 'var STATUS_META = {Received:{cls:"slate"}, Processing:{cls:"blue"}, Approved:{cls:"green"}}; function statusLabel(s){ return s; } function ic(){ return ""; }'
     . 'var demoAccount = {role:"staff", id:5}; function currentAccount(){ return demoAccount; } function fmtDateTime(s){ return "FMT[" + s + "]"; }'
     . 'function reqSubmittedDetailsHtml(){ return ""; } function reqSubmittedFilesHtml(){ return ""; }'
+    . $fn('contactDigits') . $fn('phLocalMobile') . $fn('submittedFullName')
+    . 'function reqIdFrontReviewHtml(){ return ""; }'
     . $fn('rdPortrait') . $fn('rdTable') . $fn('modalReqDetail')
     . <<<'JS'
 var out = {};

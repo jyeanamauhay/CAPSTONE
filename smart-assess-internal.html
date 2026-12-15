@@ -2076,6 +2076,13 @@ function formatContact(value){
   return digits ? '+63 '+digits : '—';
 }
 function contactIsValid(value){ return /^9\d{9}$/.test(String(value||'')); }
+/* Local display form for a Philippine mobile: 09XXXXXXXXX. Other numbers are returned unchanged. */
+function phLocalMobile(value){
+  var raw = String(value||'').trim();
+  var digits = contactDigits(raw);
+  if(digits.length===10 && digits.charAt(0)==='9') return '0'+digits;
+  return raw;
+}
 
 /* ---------------- Render dispatcher ---------------- */
 /* Touch screens: when a field gains focus and the on-screen keyboard would
