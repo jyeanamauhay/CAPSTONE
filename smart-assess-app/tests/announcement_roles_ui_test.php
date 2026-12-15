@@ -53,25 +53,17 @@ $controls = 'var n=function(sel){return document.querySelectorAll(sel).length;};
     . ' out.lead=(document.querySelector(".page-head p")||{}).textContent; out.anns=__S.announcements.length; out.firstId=__S.announcements[0] && __S.announcements[0].id;'
     . ' out.firstTitle=__S.announcements[0] && __S.announcements[0].title;';
 
-// ---- Admin: view only ----
-$a = $run('admin', 'maricar.admin', 'announcements', $controls
-    . ' document.querySelector("[data-action=view-ann]").click(); var m=document.querySelector(".modal");'
-    . ' out.modal={open:!!m, title:m && (m.querySelector(".modal-head h3")||{}).textContent, sub:m && (m.querySelector(".modal-head p")||{}).textContent,'
-    . ' inputs:m ? m.querySelectorAll("input,textarea,select,form").length : -1, changeButtons:m ? m.querySelectorAll("[data-action=edit-ann],[data-action=delete-ann],[data-action=ann-publish-now],[data-action=save-ann]").length : -1};'
-    . ' __click("close-modal"); __S.modal=null; __render();'
-    . ' var forced={}; ["open-ann-modal","edit-ann","delete-ann"].forEach(function(act){ __click(act, out.firstId); forced[act]=__S.modal ? __S.modal.type || "confirm" : null; __S.modal=null; __render(); });'
-    . ' ["ann-publish-now","ann-unpublish","ann-cancel"].forEach(function(act){ var before=JSON.stringify(__S.announcements); __click(act, out.firstId); forced[act]=JSON.stringify(__S.announcements)===before ? "unchanged" : "CHANGED"; });'
-    . ' out.forced=forced; __S.modal={type:"ann-edit", id:null}; __render(); out.composer=document.querySelectorAll(".composer-modal").length; __S.modal=null; __render();');
-$check('Admin sees every announcement in a list', ($a['rows'] ?? 0) === ($a['anns'] ?? -1) && ($a['anns'] ?? 0) > 0, $a);
-$check('Admin has no Create Announcement button and no Edit, Publish, Unpublish, Cancel or Delete action', ($a['create'] ?? 1) === 0 && ($a['edit'] ?? 1) === 0
-    && ($a['del'] ?? 1) === 0 && ($a['publish'] ?? 1) === 0, $a);
-$check('Admin has a View button on every announcement, and the page says it is view only', ($a['view'] ?? 0) === ($a['rows'] ?? -1)
-    && str_contains((string) ($a['lead'] ?? ''), 'only the Assessor Head can create or change them'), $a);
-$check('View opens the announcement read-only: its title, "(view only)", no form, no change button', ($a['modal']['open'] ?? false) === true
-    && ($a['modal']['title'] ?? '') === ($a['firstTitle'] ?? '-') && ($a['modal']['sub'] ?? '') === 'Announcement (view only)'
-    && ($a['modal']['inputs'] ?? 1) === 0 && ($a['modal']['changeButtons'] ?? 1) === 0, $a['modal'] ?? $a);
-$check('a forced change action does nothing for Admin (no composer, no delete confirmation, no status change)', ($a['forced'] ?? null) === ['open-ann-modal' => null, 'edit-ann' => null, 'delete-ann' => null,
-    'ann-publish-now' => 'unchanged', 'ann-unpublish' => 'unchanged', 'ann-cancel' => 'unchanged'] && ($a['composer'] ?? 1) === 0, [$a['forced'] ?? null, $a['composer'] ?? null]);
+// ---- Admin: sees published staff announcements as Staff do; no management controls ----
+$a = $run('admin', 'maricar.admin', 'announcements', 'var n=function(sel){return document.querySelectorAll(sel).length;};'
+    . ' out.cards=n(".dash-ann"); out.visible=__S.announcements.filter(function(a){ return a.status==="Published" && (a.postTo==="staff"||a.postTo==="both"); }).length;'
+    . ' out.create=n("[data-action=open-ann-modal]"); out.edit=n("[data-action=edit-ann]"); out.del=n("[data-action=delete-ann]");'
+    . ' out.publish=n("[data-action=ann-publish-now],[data-action=ann-unpublish],[data-action=ann-cancel]"); out.view=n("[data-action=view-ann]");'
+    . ' out.lead=(document.querySelector(".page-head p")||{}).textContent; out.modalOpen=!!document.querySelector(".modal");');
+$check('Admin sees the published announcements visible to staff, in the staff list', ($a['visible'] ?? 0) > 0 && ($a['cards'] ?? -1) === ($a['visible'] ?? -2), $a);
+$check('Admin has no Create Announcement button and no Edit, Publish, Unpublish, Cancel, Delete or View action', ($a['create'] ?? 1) === 0 && ($a['edit'] ?? 1) === 0
+    && ($a['del'] ?? 1) === 0 && ($a['publish'] ?? 1) === 0 && ($a['view'] ?? 1) === 0, $a);
+$check('the Admin page says the announcements come from the Assessor Head', str_contains((string) ($a['lead'] ?? ''), 'Announcements from the Assessor Head.') && ($a['modalOpen'] ?? true) === false, $a);
+
 $ad = $run('adminDash', 'maricar.admin', 'dashboard', 'out.create=document.querySelectorAll("[data-action=open-ann-modal]").length;');
 $check('the Admin dashboard offers no announcement creation', ($ad['create'] ?? 1) === 0, $ad);
 
