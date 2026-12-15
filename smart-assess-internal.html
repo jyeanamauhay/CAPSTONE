@@ -166,10 +166,12 @@
   table{ width:100%; border-collapse:collapse; table-layout:fixed; min-width:0; }
   .table-wrap table.has-actions{ min-width:0; }
   /* Archives: keep the Actions buttons on screen; text columns wrap instead of pushing them out. */
-  .table-wrap:has(table.archive-table){ overflow-x:auto; }
-  .table-wrap table.archive-table{ table-layout:auto; }
+  /* Archives: the table fits the card (no sideways scrolling); text wraps, columns have set widths. */
+  .table-wrap table.archive-table{ table-layout:fixed; width:100%; min-width:0; }
+  .table-wrap table.archive-table th, .table-wrap table.archive-table td{ white-space:normal; overflow-wrap:anywhere; }
   .table-wrap table.archive-table td:not(.actions-cell){ white-space:normal; overflow-wrap:anywhere; text-overflow:clip; }
-  .table-wrap table.archive-table th.actions-cell, .table-wrap table.archive-table td.actions-cell{ width:96px; min-width:96px; text-align:center; }
+  .table-wrap table.archive-table th.actions-cell, .table-wrap table.archive-table td.actions-cell{ text-align:center; }
+  .table-wrap table.archive-table td.archive-cell{ text-align:center; }
   .table-wrap table.archive-table .actions-container{ flex-wrap:wrap; }
   .table-wrap table.has-actions th.actions-cell, .table-wrap table.has-actions td.actions-cell{ width:420px; min-width:420px; }
   .table-wrap table.staff-request-table{ table-layout:fixed; }
@@ -3177,7 +3179,7 @@ function archiveDeleteDate(r){
 function renderStaffArchives(acct){
   var list = state.archivedRequests || [];
   return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list. Archived requests are deleted permanently 30 days after archiving, or sooner if you choose Delete permanently.</p></div></div>'
-    + '<div class="table-wrap"><table class="has-actions archive-table"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="archive-cell">Delete</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
+    + '<div class="table-wrap"><table class="has-actions archive-table"><colgroup><col style="width:12%"><col style="width:13%"><col style="width:15%"><col style="width:8%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:6%"><col style="width:9%"></colgroup><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="archive-cell">Delete</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
     + (list.length ? list.map(function(r){
         return '<tr><td class="cell-name" data-label="Reference No.">'+esc(r.id)+'</td>'
           + '<td data-label="Applicant">'+esc(r.applicant)+'</td>'
