@@ -756,6 +756,8 @@ function sa_internal_bootstrap(): array
     $withContact = sa_can_view_applicant_contact($user);
     // Which application a document request belongs to (after migration 20261119 only).
     $withApplications = sa_applications_available();
+    // Archives (migration 20261216): before it is applied, nothing is archived.
+    $withArchive = sa_has_column('requests', 'archived_at');
 
     $data['requests'] = $pdo->query(
         'SELECT r.id, r.reference_no, r.flow, r.first_name, r.last_name,
@@ -766,7 +768,8 @@ function sa_internal_bootstrap(): array
                 r.processing_started_at, UNIX_TIMESTAMP(r.processing_started_at) AS processing_started_epoch,
                 r.processing_completed_at, UNIX_TIMESTAMP(r.processing_completed_at) AS processing_completed_epoch,
                 r.processing_duration_seconds,
-                r.processing_staff_id, r.processing_staff_name
+                r.processing_staff_id, r.processing_staff_name,
+                ' . ($withArchive ? 'r.archived_at, r.archived_by_name, r.restored_at, r.restored_by_name' : 'NULL AS archived_at, NULL AS archived_by_name, NULL AS restored_at, NULL AS restored_by_name') . '
                 ' . ($withApplications ? ', a.reference_no AS application_reference, r.item_no, a.item_count' : '') . '
                 ' . ($withContact ? ', c.first_name AS client_first_name, c.last_name AS client_last_name' : '') . '
          FROM requests r ' . ($withContact ? 'LEFT JOIN clients c ON c.id = r.client_id' : '') . '

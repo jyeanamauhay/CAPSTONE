@@ -1967,6 +1967,7 @@ var NAV = {
     {view:'document-check', label:'Document Review', icon:'checklistIcon'},
     {view:'requirement-results', label:'Requirement Checking Results', icon:'checklistIcon'},
     {view:'notifications', label:'Send Updates', icon:'sms'},
+    {view:'archives', label:'Archives', icon:'archive'},
     {view:'profile', label:'Profile', icon:'user'}
   ]
 };
@@ -2300,6 +2301,7 @@ function renderShell(acct){
     else if(view==='document-check') body = renderDocumentCheck(acct);
     else if(view==='requirement-results') body = renderRequirementResults(acct);
     else if(view==='notifications') body = renderNotifications(acct);
+    else if(view==='archives') body = renderStaffArchives(acct);
     else if(view==='profile') body = renderProfile(acct);
     else body = renderStaffDashboard(acct);
   }
@@ -3114,6 +3116,10 @@ function reqProcessingActions(r){
     // The decision (Approve or Reject) is made in the request's Document Review.
     actions += '<button type="button" class="icon-btn action-button" data-action="go-review" data-kind="'+(/^LT-/.test(r.id) ? 'land' : 'doc')+'" data-id="'+esc(r.id)+'">'+ic('checklistIcon','13px')+'Review</button>';
   }
+  // Archive (Staff): not while the request is being processed. Nothing is deleted; Archives can restore it.
+  if(r.status!=='Processing'){
+    actions += '<button type="button" class="icon-btn action-button" data-action="archive-request" data-id="'+esc(r.id)+'">'+ic('archive','13px')+'Archive</button>';
+  }
   return actions;
 }
 
@@ -3144,6 +3150,24 @@ function appTableRow(items){
     + '<td data-label="Barangay">'+esc(r.barangay)+'</td><td data-label="Date Submitted">'+fmtDate(r.submitted)+'</td>'
     + '<td data-label="Status"><span class="cell-sub">See each document</span></td><td class="actions-cell"></td></tr>';
 }
+/* Archives (Staff): requests hidden from the active lists. Restoring returns them to their list. Nothing is deleted. */
+function renderStaffArchives(acct){
+  var list = state.archivedRequests || [];
+  return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list.</p></div></div>'
+    + '<div class="table-wrap"><table class="has-actions"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
+    + (list.length ? list.map(function(r){
+        return '<tr><td class="cell-name" data-label="Reference No.">'+esc(r.id)+'</td>'
+          + '<td data-label="Applicant">'+esc(r.applicant)+'</td>'
+          + '<td data-label="Type">'+esc(r.flow==='landtransfer' ? 'Land Transfer' : (r.docType || 'Document Request'))+'</td>'
+          + '<td data-label="Status">'+esc(statusLabel(r.status))+'</td>'
+          + '<td data-label="Date Submitted">'+esc(fmtDateTime(r.submitted))+'</td>'
+          + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
+          + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
+          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button" data-action="restore-request" data-id="'+esc(r.id)+'">Restore</button></div></td></tr>';
+      }).join('') : '<tr><td colspan="8"><div class="empty-state">No archived requests.</div></td></tr>')
+    + '</tbody></table></div>';
+}
+
 function renderDocRequests(acct){
   var q=(state.search.docRequests||'').toLowerCase(); var statusF=state.filters.docStatus;
   // Timed Out is not offered here any more; an older saved choice falls back to All Statuses.
