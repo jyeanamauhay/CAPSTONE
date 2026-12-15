@@ -1477,6 +1477,9 @@
   button.dr-preview{ width:100%; padding:0; font-family:var(--font-body); cursor:zoom-in; }
   /* Document Requests: a multi-document application's documents, each with its status and actions. */
   .app-docs{ display:grid; gap:6px; margin-top:6px; }
+  .app-doc-clickable{ cursor:pointer; }
+  .app-doc-clickable:hover{ background:var(--surface-2); }
+  .archive-icon-btn{ margin-left:8px; vertical-align:middle; }
   .app-doc{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; padding-top:6px; border-top:1px solid var(--line); font-size:13px; font-weight:400; }
   /* Full-size viewer for an uploaded original (opened in this page, recorded as opening it). */
   .dv-overlay{ position:fixed; inset:0; z-index:1000; display:flex; flex-direction:column; background:rgba(10,16,14,.92); color:#fff; }
@@ -3116,13 +3119,15 @@ function reqProcessingActions(r){
     // The decision (Approve or Reject) is made in the request's Document Review.
     actions += '<button type="button" class="icon-btn action-button" data-action="go-review" data-kind="'+(/^LT-/.test(r.id) ? 'land' : 'doc')+'" data-id="'+esc(r.id)+'">'+ic('checklistIcon','13px')+'Review</button>';
   }
-  // Archive (Staff): not while the request is being processed. Nothing is deleted; Archives can restore it.
-  if(r.status!=='Processing'){
-    actions += '<button type="button" class="icon-btn action-button" data-action="archive-request" data-id="'+esc(r.id)+'">'+ic('archive','13px')+'Archive</button>';
-  }
   return actions;
 }
 
+/* Icon-only Archive beside the status (Staff). Not while the request is being processed. */
+function archiveIconButton(r){
+  var account = currentAccount();
+  if(!account || account.role!=='staff' || r.status==='Processing') return '';
+  return '<button type="button" class="icon-btn action-button archive-icon-btn" data-action="archive-request" data-id="'+esc(r.id)+'" title="Archive" aria-label="Archive request '+esc(r.id)+'">'+ic('archive','14px')+'</button>';
+}
 function reqTableRow(r, kind){
   var m = STATUS_META[r.status] || STATUS_META.Received;
   var sub = kind==='doc' ? esc(r.docType) : esc(r.transferType)+' &middot; '+esc(r.tctNo);
@@ -3131,7 +3136,7 @@ function reqTableRow(r, kind){
   var applicantLabel = kind==='doc' ? 'Applicant / Document Type' : 'Applicant / Transfer Type';
   return '<tr><td class="mono" data-label="Reference No.">'+esc(r.id)+'</td><td class="cell-name" data-label="'+applicantLabel+'">'+esc(r.applicant)+'<div class="cell-sub">'+sub+'</div>'+processingStaffHtml(r)+processingTimerHtml(r)+'</td>'
     + '<td data-label="Barangay">'+esc(r.barangay)+'</td><td data-label="Date Submitted">'+fmtDate(r.submitted)+'</td>'
-    + '<td data-label="Status"><span class="badge '+m.cls+'">'+esc(statusLabel(r.status))+'</span></td>'
+    + '<td data-label="Status"><span class="badge '+m.cls+'">'+esc(statusLabel(r.status))+'</span>'+archiveIconButton(r)+'</td>'
     + '<td class="actions-cell"><div class="actions-container">'+reqProcessingActions(r)+'<button class="icon-btn action-button" data-action="view-'+kind+'-req" data-id="'+esc(r.id)+'">'+ic('eye','13px')+'Open</button></div></td></tr>';
 }
 
@@ -3141,9 +3146,9 @@ function appTableRow(items){
   var r = items[0];
   var docs = items.map(function(d){
     var m = STATUS_META[d.status] || STATUS_META.Received;
-    return '<div class="app-doc"><div class="app-doc-main"><span class="mono">'+esc(d.id)+'</span> &middot; '+esc(d.docType)
-      + ' <span class="badge '+m.cls+'">'+esc(statusLabel(d.status))+'</span>'+processingStaffHtml(d)+processingTimerHtml(d)+'</div>'
-      + '<div class="actions-container">'+reqProcessingActions(d)+'<button class="icon-btn action-button" data-action="view-doc-req" data-id="'+esc(d.id)+'">'+ic('eye','13px')+'Open</button></div></div>';
+    // The whole document row opens it, as a single request's row does (processing starts from its details).
+    return '<div class="app-doc app-doc-clickable" data-action="view-doc-req" data-id="'+esc(d.id)+'" tabindex="0" role="button" aria-label="Open document '+esc(d.id)+'"><div class="app-doc-main"><span class="mono">'+esc(d.id)+'</span> &middot; '+esc(d.docType)
+      + ' <span class="badge '+m.cls+'">'+esc(statusLabel(d.status))+'</span>'+processingStaffHtml(d)+processingTimerHtml(d)+'</div></div>';
   }).join('');
   return '<tr><td class="mono" data-label="Reference No.">'+esc(r.applicationRef)+'<div class="cell-sub">'+items.length+' documents</div></td>'
     + '<td class="cell-name" data-label="Applicant / Document Type">'+esc(r.applicant)+'<div class="app-docs">'+docs+'</div></td>'
