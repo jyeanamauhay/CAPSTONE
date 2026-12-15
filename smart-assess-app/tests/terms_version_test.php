@@ -166,14 +166,15 @@ register_shutdown_function(static fn () => exec('rm -rf ' . escapeshellarg($fixt
 $image = imagecreatetruecolor(30, 20);
 imagefill($image, 0, 0, imagecolorallocate($image, 20, 120, 60));
 imagepng($image, $fixtures . '/id.png');
-$applicant = ['flow' => 'docreq', 'first_name' => 'Terms', 'last_name' => 'Tester', 'contact_number' => '+639170003333', 'email' => 'terms.test@example.invalid',
+$applicant = ['flow' => 'docreq', 'first_name' => 'Terms', 'last_name' => 'Tester', 'contact_number' => '+639170' . random_int(100000, 999999), 'email' => 'terms.test@example.invalid',
     'address_line' => '1 Test St', 'province' => 'Batangas', 'city' => 'Mabini', 'zip_code' => '4202', 'purpose' => 'Personal Copy', 'arp_number' => '14-0007-00003',
     'property_address' => 'Anilao', 'barangay' => 'Anilao', 'is_owner' => true, 'document_type' => 'Certified True Copy of Tax Declaration (CTC-TD)'];
 $submit = static function (array $extra, array $files = []) use ($http, $csrf, $applicant): array {
     if (isset($files['ownerId']) && !isset($files['ownerIdBack'])) {
         $files['ownerIdBack'] = $files['ownerId'];   // National ID only: front and back
     }
-    $post = ['payload' => json_encode(['action' => 'submit_request', 'csrf' => $csrf] + $extra + $applicant)];
+    // Each submission is a different applicant: one request per applicant per day is enforced.
+    $post = ['payload' => json_encode(['action' => 'submit_request', 'csrf' => $csrf] + $extra + array_replace($applicant, ['contact_number' => '+639170' . random_int(100000, 999999)]))];
     foreach ($files as $key => $path) {
         $post['file_' . $key] = new CURLFile($path, 'image/png', basename($path));
     }
