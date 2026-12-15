@@ -1342,6 +1342,22 @@ function processUploadedFile(key, file){
     render();
     return;
   }
+  // A blurry photo is refused here, when it is chosen, so it is never stored or uploaded.
+  imageSharpnessFromFile(file).then(function(score){
+    if(score !== null && score < BLUR_MIN_SHARPNESS){
+      if(typeof window.SMART_ASSESS_REMOVE_FILE === 'function') window.SMART_ASSESS_REMOVE_FILE(key);
+      delete state.formData.files[key];
+      const input = document.getElementById('file-'+key);
+      if(input) input.value = '';
+      state.errors[key] = BLUR_MESSAGE;
+      if(typeof window.SMART_ASSESS_NOTICE === 'function') window.SMART_ASSESS_NOTICE(BLUR_MESSAGE);
+      render();
+      return;
+    }
+    storeUploadedFile(key, file);
+  });
+}
+function storeUploadedFile(key, file){
   if(typeof window.SMART_ASSESS_SET_FILE === 'function') window.SMART_ASSESS_SET_FILE(key, file);
   draftQueueFile(key, file);
   const reader = new FileReader();
@@ -1351,6 +1367,48 @@ function processUploadedFile(key, file){
     render();
   };
   reader.readAsDataURL(file);
+}
+
+/* Blur check, in the browser, when a photo is chosen. Same measure and threshold as the server
+   (web/api.php sa_image_sharpness): variance of a Laplacian edge filter on the grey image, at most 800 px wide.
+   Returns null when it cannot be measured (PDFs, unreadable images); the server still checks at submit. */
+const BLUR_MIN_SHARPNESS = 100;
+const BLUR_MESSAGE = 'This photo is too blurry to be read reliably. Retake it in good light, hold the phone steady, keep the whole document in focus, and choose it again.';
+function imageSharpnessFromFile(file){
+  return new Promise(function(resolve){
+    if(!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return resolve(null);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function(){
+      try{
+        const scale = Math.min(1, 800 / Math.max(img.naturalWidth, 1));
+        const w = Math.max(3, Math.round(img.naturalWidth * scale));
+        const h = Math.max(3, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const d = ctx.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for(let i = 0; i < w * h; i++){ g[i] = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2]; }
+        let sum = 0, sumSquares = 0, n = 0;
+        for(let y = 1; y < h - 1; y++){
+          for(let x = 1; x < w - 1; x++){
+            const i = y * w + x;
+            const c = 4 * g[i] - g[i-1] - g[i+1] - g[i-w] - g[i+w];
+            sum += c; sumSquares += c * c; n++;
+          }
+        }
+        URL.revokeObjectURL(url);
+        resolve(n ? sumSquares / n - (sum / n) * (sum / n) : 0);
+      }catch(e){
+        URL.revokeObjectURL(url);
+        resolve(null);
+      }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
 }
 
 function validateStep1(fd, errors){
