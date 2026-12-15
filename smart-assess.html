@@ -1372,7 +1372,7 @@ function storeUploadedFile(key, file){
 /* Blur check, in the browser, when a photo is chosen. Same measure and threshold as the server
    (web/api.php sa_image_sharpness): variance of a Laplacian edge filter on the grey image, at most 800 px wide.
    Returns null when it cannot be measured (PDFs, unreadable images); the server still checks at submit. */
-const BLUR_MIN_SHARPNESS = 100;
+const BLUR_MIN_SHARPNESS = 40;
 const BLUR_MESSAGE = 'This photo is too blurry to be read reliably. Retake it in good light, hold the phone steady, keep the whole document in focus, and choose it again.';
 function imageSharpnessFromFile(file){
   return new Promise(function(resolve){
@@ -1391,11 +1391,24 @@ function imageSharpnessFromFile(file){
         const d = ctx.getImageData(0, 0, w, h).data;
         const g = new Float32Array(w * h);
         for(let i = 0; i < w * h; i++){ g[i] = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2]; }
+        // Smooth twice (3x3 binomial) so grain and noise do not count as sharp edges, as on the server.
+        const smooth = function(src){
+          const out = new Float32Array(w * h);
+          for(let y = 0; y < h; y++){
+            for(let x = 0; x < w; x++){
+              const xl = x > 0 ? x - 1 : x, xr = x < w - 1 ? x + 1 : x;
+              const yu = y > 0 ? y - 1 : y, yd = y < h - 1 ? y + 1 : y;
+              out[y*w+x] = (src[yu*w+xl] + 2*src[yu*w+x] + src[yu*w+xr] + 2*src[y*w+xl] + 4*src[y*w+x] + 2*src[y*w+xr] + src[yd*w+xl] + 2*src[yd*w+x] + src[yd*w+xr]) / 16;
+            }
+          }
+          return out;
+        };
+        const gs = smooth(smooth(g));
         let sum = 0, sumSquares = 0, n = 0;
         for(let y = 1; y < h - 1; y++){
           for(let x = 1; x < w - 1; x++){
             const i = y * w + x;
-            const c = 4 * g[i] - g[i-1] - g[i+1] - g[i-w] - g[i+w];
+            const c = 4 * gs[i] - gs[i-1] - gs[i+1] - gs[i-w] - gs[i+w];
             sum += c; sumSquares += c * c; n++;
           }
         }
