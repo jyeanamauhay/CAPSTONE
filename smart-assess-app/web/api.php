@@ -1323,6 +1323,10 @@ function sa_set_request_archived(array $data, bool $archive): array
     if (!$id) {
         throw new SaHttpException(422);
     }
+    if (!sa_has_column('requests', 'archived_at')) {
+        // Migration 20261216_request_archives.sql has not been applied to this database yet.
+        throw new SaHttpException(503, 'Archives are not set up on this server yet. The administrator needs to apply database/migrations/20261216_request_archives.sql. Nothing was changed.');
+    }
     $pdo = sa_db();
     $pdo->beginTransaction();
     try {
