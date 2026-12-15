@@ -166,10 +166,9 @@
   table{ width:100%; border-collapse:collapse; table-layout:fixed; min-width:0; }
   .table-wrap table.has-actions{ min-width:0; }
   /* Archives: keep the Actions buttons on screen; text columns wrap instead of pushing them out. */
-  .table-wrap:has(table.archive-table){ overflow-x:auto; }
-  .table-wrap table.archive-table{ table-layout:auto; }
+  .table-wrap table.archive-table{ width:100%; table-layout:fixed; }
+  .table-wrap table.archive-table th.archive-cell, .table-wrap table.archive-table td.archive-cell{ width:64px; min-width:64px; text-align:center; }
   .table-wrap table.archive-table td:not(.actions-cell){ white-space:normal; overflow-wrap:anywhere; text-overflow:clip; }
-  .table-wrap table.archive-table th.actions-cell, .table-wrap table.archive-table td.actions-cell{ width:96px; min-width:96px; text-align:center; }
   .table-wrap table.archive-table .actions-container{ flex-wrap:wrap; }
   .table-wrap table.has-actions th.actions-cell, .table-wrap table.has-actions td.actions-cell{ width:420px; min-width:420px; }
   .table-wrap table.staff-request-table{ table-layout:fixed; }
@@ -3177,19 +3176,18 @@ function archiveDeleteDate(r){
 function renderStaffArchives(acct){
   var list = state.archivedRequests || [];
   return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list. Archived requests are deleted permanently 30 days after archiving, or sooner if you choose Delete permanently.</p></div></div>'
-    + '<div class="table-wrap"><table class="has-actions archive-table"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="archive-cell">Delete</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
+    + '<div class="table-wrap"><table class="has-actions archive-table"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="archive-cell">Restore</th><th class="archive-cell">Delete</th></tr></thead><tbody>'
     + (list.length ? list.map(function(r){
         return '<tr><td class="cell-name" data-label="Reference No.">'+esc(r.id)+'</td>'
           + '<td data-label="Applicant">'+esc(r.applicant)+'</td>'
           + '<td data-label="Type">'+esc(r.flow==='landtransfer' ? 'Land Transfer' : (r.docType || 'Document Request'))+'</td>'
           + '<td data-label="Status">'+esc(statusLabel(r.status))+'</td>'
-          + '<td data-label="Date Submitted">'+esc(fmtDateTime(r.submitted))+'</td>'
           + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
           + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
           + '<td data-label="Deleted After">'+esc(archiveDeleteDate(r))+'</td>'
           + '<td class="archive-cell" data-label="Delete"><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></td>'
-          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button archive-icon-btn" data-action="restore-request" data-id="'+esc(r.id)+'" title="Restore" aria-label="Restore request '+esc(r.id)+'">'+ic('refresh','14px')+'</button><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></div></td></tr>';
-      }).join('') : '<tr><td colspan="10"><div class="empty-state">No archived requests.</div></td></tr>')
+          + '<td class="archive-cell" data-label="Restore"><button type="button" class="icon-btn action-button archive-icon-btn" data-action="restore-request" data-id="'+esc(r.id)+'" title="Restore" aria-label="Restore request '+esc(r.id)+'">'+ic('refresh','14px')+'</button></td>'
+      }).join('') : '<tr><td colspan="9"><div class="empty-state">No archived requests.</div></td></tr>')
     + '</tbody></table></div>';
 }
 
