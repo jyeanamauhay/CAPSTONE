@@ -742,6 +742,78 @@ function sa_notification_history(PDO $pdo, bool $withDestination): array
     }, $query->fetchAll());
 }
 
+/* Permanent deletion of archived requests (Staff). Used by the 30-day auto-purge and by the
+   "Delete permanently" button. Only rows that are already archived are removed. Each request's
+   uploaded files are removed from disk after the database commit. Nothing else is touched. */
+const SA_ARCHIVE_RETENTION_DAYS = 30;
+
+function sa_delete_archived_requests(array $requestIds, string $actorType, ?int $actorId, string $actorName, string $action): array
+{
+    $requestIds = array_values(array_unique(array_filter(array_map('intval', $requestIds))));
+    if ($requestIds === []) {
+        return [];
+    }
+    $pdo = sa_db();
+    $placeholders = implode(',', array_fill(0, count($requestIds), '?'));
+    $files = [];
+    $deleted = [];
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare("SELECT id, reference_no FROM requests WHERE id IN ($placeholders) AND archived_at IS NOT NULL FOR UPDATE");
+        $lock->execute($requestIds);
+        $rows = $lock->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows === []) {
+            $pdo->rollBack();
+            return [];
+        }
+        $ids = array_map(static fn($row) => (int) $row['id'], $rows);
+        $idPlaceholders = implode(',', array_fill(0, count($ids), '?'));
+        $docStmt = $pdo->prepare("SELECT stored_path FROM request_documents WHERE request_id IN ($idPlaceholders)");
+        $docStmt->execute($ids);
+        foreach ($docStmt->fetchAll(PDO::FETCH_COLUMN) as $storedPath) {
+            if (is_string($storedPath) && preg_match('~^private_uploads/requests/[A-Za-z0-9_.-]+$~', $storedPath)) {
+                $files[] = dirname(__DIR__) . '/' . $storedPath;
+            }
+        }
+        // Child rows with a foreign key to requests cascade or are cleared by the database itself.
+        $pdo->prepare("DELETE FROM request_documents WHERE request_id IN ($idPlaceholders)")->execute($ids);
+        $pdo->prepare("DELETE FROM requests WHERE id IN ($idPlaceholders)")->execute($ids);
+        $audit = $pdo->prepare('INSERT INTO audit_log (actor_type, actor_id, actor_name, action, target) VALUES (:type, :id, :name, :action, :target)');
+        foreach ($rows as $row) {
+            $audit->execute(['type' => $actorType, 'id' => $actorId, 'name' => $actorName, 'action' => $action, 'target' => (string) $row['reference_no']]);
+            $deleted[] = (string) $row['reference_no'];
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+    foreach ($files as $file) {
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+    return $deleted;
+}
+
+/* Removes archived requests whose 30 days have passed. Runs when Staff load the internal app. */
+function sa_purge_expired_archives(): void
+{
+    if (!sa_has_column('requests', 'archived_at')) {
+        return;
+    }
+    $stmt = sa_db()->prepare(
+        'SELECT id FROM requests WHERE archived_at IS NOT NULL AND archived_at < NOW() - INTERVAL ' . SA_ARCHIVE_RETENTION_DAYS . ' DAY LIMIT 200'
+    );
+    $stmt->execute();
+    $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    if ($ids !== []) {
+        sa_delete_archived_requests($ids, 'system', null, 'Automatic cleanup', 'Archived request deleted after 30 days');
+    }
+}
+
 function sa_internal_bootstrap(): array
 {
     $pdo = sa_db();
@@ -758,6 +830,10 @@ function sa_internal_bootstrap(): array
     $withApplications = sa_applications_available();
     // Archives (migration 20261216): before it is applied, nothing is archived.
     $withArchive = sa_has_column('requests', 'archived_at');
+    if ($roleId === 2) {
+        // Archived requests older than 30 days are deleted permanently (Staff pages only).
+        sa_purge_expired_archives();
+    }
 
     $data['requests'] = $pdo->query(
         'SELECT r.id, r.reference_no, r.flow, r.first_name, r.last_name,
