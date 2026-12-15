@@ -61,10 +61,21 @@ $blur3 = $make(3);
 $blur8 = $make(8);
 
 $sharp = sa_image_sharpness($sharpPath);
-$check('a sharp generated card scores well above the threshold', $sharp !== null && $sharp > 1000, $sharp);
+$check('a sharp generated card scores above the threshold', $sharp !== null && $sharp > 40, $sharp);
 $check('a sharp generated card is accepted', sa_blur_refusal($sharpPath) === null);
 $check('a card blurred three times is refused with a retake message', ($msg = sa_blur_refusal($blur3)) !== null && str_contains($msg, 'too blurry'), sa_image_sharpness($blur3));
 $check('a card blurred eight times is refused', sa_blur_refusal($blur8) !== null, sa_image_sharpness($blur8));
+$noisy = imagecreatefrompng($blur3);
+for ($y = 0; $y < 630; $y++) {
+    for ($x = 0; $x < 1000; $x++) {
+        $c = imagecolorat($noisy, $x, $y);
+        $j = random_int(-40, 40);
+        imagesetpixel($noisy, $x, $y, imagecolorallocate($noisy, max(0, min(255, (($c >> 16) & 255) + $j)), max(0, min(255, (($c >> 8) & 255) + $j)), max(0, min(255, ($c & 255) + $j))));
+    }
+}
+$noisyPath = $work . '/card-blur3-noise.png';
+imagepng($noisy, $noisyPath);
+$check('a blurred card with grain is still refused (noise is not counted as detail)', sa_blur_refusal($noisyPath) !== null, sa_image_sharpness($noisyPath));
 
 $clear = $app . '/web/assets/ID CLear.png';
 $blurrySample = $app . '/web/assets/Blurry ID.png';

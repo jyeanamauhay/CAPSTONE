@@ -543,10 +543,10 @@ function sa_register_client(array $data): array
  * type allowed for that document (IDs and the authorization letter: JPG/PNG).
  */
 /* Blur check for uploaded photos. Sharpness is the variance of a Laplacian edge filter on the grey image,
-   scaled to at most 800 px wide. Blurry photos of text score low (the repo's blurry sample scores about 4,
-   its clear sample about 3,800). Returns null when the image is sharp enough or cannot be measured
+   scaled to at most 800 px wide, after two smoothing passes so grain is not counted as detail.
+   Blurry photos score low (the repo's blurry sample about 2, its clear sample about 240). Returns null when the image is sharp enough or cannot be measured
    (no GD support, not a readable image). Threshold tuned on those samples; re-check on real photos. */
-const SA_MIN_IMAGE_SHARPNESS = 100.0;
+const SA_MIN_IMAGE_SHARPNESS = 40.0;
 
 function sa_image_sharpness(string $path): ?float
 {
@@ -574,6 +574,9 @@ function sa_image_sharpness(string $path): ?float
     $small = imagecreatetruecolor($nw, $nh);
     imagecopyresampled($small, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
     imagefilter($small, IMG_FILTER_GRAYSCALE);
+    // Smooth twice first, so grain and noise do not count as sharp edges.
+    imagefilter($small, IMG_FILTER_GAUSSIAN_BLUR);
+    imagefilter($small, IMG_FILTER_GAUSSIAN_BLUR);
     $sum = 0.0;
     $sumSquares = 0.0;
     $count = 0;
