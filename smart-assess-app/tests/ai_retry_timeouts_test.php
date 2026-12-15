@@ -313,21 +313,36 @@ $check('cleanup: counts are reported (1 removed, 0 failed, 2 skipped)', $result 
 $check('cleanup: the filesystem root is never accepted as the state folder', $rejects(static fn () => new WorkerStateCleaner('/')));
 $check('cleanup: a missing state folder is refused', $rejects(static fn () => new WorkerStateCleaner($work . '/does-not-exist')));
 
-$locked = $makeJobFolder($cleanState, 600);
-$lockedFolder = glob($locked . '/smart-assess-ocr-*')[0];
-chmod($lockedFolder, 0500);   // cannot delete inside: like wrong ownership on the server
-$result = (new WorkerStateCleaner($cleanState, 60))->sweep();
-$check('cleanup failure: reported as failed, and nothing outside is touched', $result['failed'] === 1 && is_file($lockedFolder . '/page-1.ppm') && is_file($outside . '/keep.txt'), $result);
-$cleanHttp = new AiWorkerHttp($signer, $fakeWorker(static fn () => ['should not run' => true]), $cleanState);
-[$status, , $answer] = $cleanHttp->handle('GET', '/v1/health', [], '');
-$check('cleanup failure: health says cleanup_failed (the dispatcher reports a setting to fix and claims nothing)', $status === 503 && $answer === '{"ok":false,"error":"cleanup_failed"}', $answer);
-$signed = $signer->signRequest('POST', AiWorkerHttp::PATH, $body);
-[$status, $headers, $answer] = $cleanHttp->handle('POST', AiWorkerHttp::PATH, $signed, $body);
-$check('cleanup failure: a job is refused with a signed cleanup_failed and not run', $status === 503 && $answer === '{"error":"cleanup_failed"}'
-    && $signer->verifyResponse($signed[WorkerSignature::HEADER_NONCE], 503, $answer, $headers[WorkerSignature::HEADER_RESPONSE_SIGNATURE] ?? ''), $answer);
-chmod($lockedFolder, 0700);
-[$status, , $answer] = $cleanHttp->handle('GET', '/v1/health', [], '');
-$check('after the permissions are fixed, health removes the folder and is ready again', $status === 200 && !file_exists($locked), $answer);
+// Permission-based failures need a non-root user: root ignores mode bits, so chmod 0500 cannot block deletion.
+$isRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
+if ($isRoot) {
+    echo "SKIP  cleanup failure checks: running as root, which ignores folder permissions (run this test as a regular user)\n";
+    $lockedLeftover = glob($cleanState . '/job-*');
+    foreach ($lockedLeftover as $leftover) {
+        if (is_dir($leftover) && !is_link($leftover)) {
+            @chmod($leftover, 0700);
+        }
+    }
+    $locked = $makeJobFolder($cleanState, 600);
+    (new WorkerStateCleaner($cleanState, 60))->sweep();
+    $cleanHttp = new AiWorkerHttp($signer, $fakeWorker(static fn () => ['should not run' => true]), $cleanState);
+} else {
+    $locked = $makeJobFolder($cleanState, 600);
+    $lockedFolder = glob($locked . '/smart-assess-ocr-*')[0];
+    chmod($lockedFolder, 0500);   // cannot delete inside: like wrong ownership on the server
+    $result = (new WorkerStateCleaner($cleanState, 60))->sweep();
+    $check('cleanup failure: reported as failed, and nothing outside is touched', $result['failed'] === 1 && is_file($lockedFolder . '/page-1.ppm') && is_file($outside . '/keep.txt'), $result);
+    $cleanHttp = new AiWorkerHttp($signer, $fakeWorker(static fn () => ['should not run' => true]), $cleanState);
+    [$status, , $answer] = $cleanHttp->handle('GET', '/v1/health', [], '');
+    $check('cleanup failure: health says cleanup_failed (the dispatcher reports a setting to fix and claims nothing)', $status === 503 && $answer === '{"ok":false,"error":"cleanup_failed"}', $answer);
+    $signed = $signer->signRequest('POST', AiWorkerHttp::PATH, $body);
+    [$status, $headers, $answer] = $cleanHttp->handle('POST', AiWorkerHttp::PATH, $signed, $body);
+    $check('cleanup failure: a job is refused with a signed cleanup_failed and not run', $status === 503 && $answer === '{"error":"cleanup_failed"}'
+        && $signer->verifyResponse($signed[WorkerSignature::HEADER_NONCE], 503, $answer, $headers[WorkerSignature::HEADER_RESPONSE_SIGNATURE] ?? ''), $answer);
+    chmod($lockedFolder, 0700);
+    [$status, , $answer] = $cleanHttp->handle('GET', '/v1/health', [], '');
+    $check('after the permissions are fixed, health removes the folder and is ready again', $status === 200 && !file_exists($locked), $answer);
+}
 
 $active = $makeJobFolder($cleanState, 600);
 $heldLock = fopen($cleanState . '/worker.lock', 'c');

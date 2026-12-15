@@ -261,6 +261,8 @@ $check('12 MP dark-table photo (worker memory_limit 512M): name read within 15 s
     ($big['ok'] ?? false) === true && ($big['name'] ?? false) === true && $bigSeconds < 15 && $bigGrowth > 0 && $bigGrowth < 250 * 1024 * 1024, $big);
 
 // Not an ID: a typed letter. No PhilSys title, no name read from fields.
+// Folders left by earlier runs that were killed (for example by a timeout) are not this test's; only new ones count.
+$tempBefore = glob(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'smart-assess-ocr-*', GLOB_ONLYDIR) ?: [];
 $letter = imagecreatetruecolor(1240, 700);
 imagefill($letter, 0, 0, imagecolorallocate($letter, 255, 255, 255));
 $black = imagecolorallocate($letter, 0, 0, 0);
@@ -273,7 +275,8 @@ $text = $result['success'] ? DocumentAnalysis::normalizeText($result['text']) : 
 $check('a document that is not an ID: no PhilSys title and no name taken from it', $result['success']
     && !in_array('philsys_national_id', DocumentAnalysis::kindEvidence($text), true) && $output['documents'][0]['holder_name'] === '');
 
-$check('no temporary OCR folder is left behind', (glob(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'smart-assess-ocr-*' . DIRECTORY_SEPARATOR . 'prepared-*') ?: []) === []);
+$tempAfter = glob(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'smart-assess-ocr-*', GLOB_ONLYDIR) ?: [];
+$check('no temporary OCR folder is left behind by this run', array_diff($tempAfter, $tempBefore) === [], array_values(array_diff($tempAfter, $tempBefore)));
 $check('peak memory of this PHP process stays under 256 MB', memory_get_peak_usage(true) < 256 * 1024 * 1024, memory_get_peak_usage(true));
 
 $failed = 0;
