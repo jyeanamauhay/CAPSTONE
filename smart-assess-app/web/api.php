@@ -320,6 +320,7 @@ function sa_normalize_bridge_request(array $data): array
             'start_processing',
             'complete_processing',
             'archive_request',
+            'delete_request_permanently',
             'restore_request',
         ], true) &&
         isset($data['id'])) {
@@ -1363,6 +1364,28 @@ function sa_set_request_archived(array $data, bool $archive): array
         throw $exception;
     }
     return ['request_id' => $id, 'archived' => $archive];
+}
+
+function sa_delete_request_permanently(array $data): array
+{
+    $user = sa_internal_or_fail(['STAFF']);
+    $id = filter_var($data['request_id'] ?? null, FILTER_VALIDATE_INT);
+    if (!$id && isset($data['request_ref'])) {
+        $lookup = sa_db()->prepare('SELECT id FROM requests WHERE reference_no = :ref');
+        $lookup->execute(['ref' => strtoupper((string) $data['request_ref'])]);
+        $id = filter_var($lookup->fetchColumn(), FILTER_VALIDATE_INT);
+    }
+    if (!$id) {
+        throw new SaHttpException(422);
+    }
+    if (!sa_has_column('requests', 'archived_at')) {
+        throw new SaHttpException(503, 'Archives are not set up on this server yet. Nothing was changed.');
+    }
+    $deleted = sa_delete_archived_requests([(int) $id], 'staff', (int) $user['id'], (string) $user['name'], 'Request permanently deleted');
+    if ($deleted === []) {
+        throw new SaHttpException(422, 'Only requests in Archives can be deleted permanently. Nothing was changed.');
+    }
+    return ['request_id' => $id, 'deleted' => true];
 }
 
 function sa_update_request_status(array $data): array
@@ -3730,6 +3753,7 @@ try {
         'start_processing' => sa_start_request_processing($data),
         'archive_request' => sa_set_request_archived($data, true),
         'restore_request' => sa_set_request_archived($data, false),
+        'delete_request_permanently' => sa_delete_request_permanently($data),
         'complete_processing' => sa_complete_request_processing($data),
         'send_notification' => sa_send_notification($data),
         'lookup_request_owner' => sa_lookup_request_owner($data),

@@ -3160,10 +3160,18 @@ function appTableRow(items){
     + '<td data-label="Status"><span class="cell-sub">See each document</span></td><td class="archive-cell"></td><td class="actions-cell"></td></tr>';
 }
 /* Archives (Staff): requests hidden from the active lists. Restoring returns them to their list. Nothing is deleted. */
+/* The date an archived request is deleted permanently: 30 days after it was archived. */
+function archiveDeleteDate(r){
+  if(!r.archivedAt) return '';
+  var d = new Date(String(r.archivedAt).replace(' ','T'));
+  if(isNaN(d.getTime())) return '';
+  d.setDate(d.getDate()+30);
+  return d.toLocaleDateString('en-PH', {year:'numeric', month:'short', day:'numeric'});
+}
 function renderStaffArchives(acct){
   var list = state.archivedRequests || [];
-  return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list.</p></div></div>'
-    + '<div class="table-wrap"><table class="has-actions"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
+  return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list. Archived requests are deleted permanently 30 days after archiving, or sooner if you choose Delete permanently.</p></div></div>'
+    + '<div class="table-wrap"><table class="has-actions"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
     + (list.length ? list.map(function(r){
         return '<tr><td class="cell-name" data-label="Reference No.">'+esc(r.id)+'</td>'
           + '<td data-label="Applicant">'+esc(r.applicant)+'</td>'
@@ -3172,8 +3180,9 @@ function renderStaffArchives(acct){
           + '<td data-label="Date Submitted">'+esc(fmtDateTime(r.submitted))+'</td>'
           + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
           + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
-          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button" data-action="restore-request" data-id="'+esc(r.id)+'">Restore</button></div></td></tr>';
-      }).join('') : '<tr><td colspan="8"><div class="empty-state">No archived requests.</div></td></tr>')
+          + '<td data-label="Deleted After">'+esc(archiveDeleteDate(r))+'</td>'
+          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button" data-action="restore-request" data-id="'+esc(r.id)+'">Restore</button><button type="button" class="icon-btn action-button" data-action="delete-request-permanent" data-id="'+esc(r.id)+'">Delete permanently</button></div></td></tr>';
+      }).join('') : '<tr><td colspan="9"><div class="empty-state">No archived requests.</div></td></tr>')
     + '</tbody></table></div>';
 }
 

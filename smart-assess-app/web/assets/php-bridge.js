@@ -560,6 +560,15 @@
         return;
       }
       internalSuccess(actionName === 'archive-request' ? 'archive_request' : 'restore_request', { id: archiveId });
+    } else if (actionName === 'delete-request-permanent') {
+      // Permanent delete (Staff): only for requests already in Archives. Cannot be undone.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var purgeId = internalAction.getAttribute('data-id');
+      if (!window.confirm('Delete this request permanently? Its uploaded files are removed too. This cannot be undone.')) {
+        return;
+      }
+      internalSuccess('delete_request_permanently', { id: purgeId });
     } else if (actionName === 'dc-decide') {
       // Document Review decision (Staff): record the review when the check finished, set the status
       // (Rejected or Out for Release), then open Send Updates with the matching draft.
