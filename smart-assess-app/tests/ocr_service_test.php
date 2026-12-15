@@ -456,6 +456,7 @@ try {
         imagewebp($small, $webp);
     }
     $grayPath = (new OcrImagePreparer($imagePath))->variant('gray', $prepDirectory);
+    clearstatcache();
     $check('image preparation: a PNG gets a private 0600 copy; images over 12 MP and WebP files are never decoded by PHP',
         is_string($grayPath) && (fileperms($grayPath) & 0777) === 0600
         && (new OcrImagePreparer($hugeHeader))->variant('gray', $prepDirectory) === null
