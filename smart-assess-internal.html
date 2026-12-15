@@ -3187,7 +3187,7 @@ function renderStaffArchives(acct){
           + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
           + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
           + '<td data-label="Deleted After">'+esc(archiveDeleteDate(r))+'</td>'
-          + '<td class="archive-cell" data-label="Delete"></td>'
+          + '<td class="archive-cell" data-label="Delete"><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></td>'
           + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button archive-icon-btn" data-action="restore-request" data-id="'+esc(r.id)+'" title="Restore" aria-label="Restore request '+esc(r.id)+'">'+ic('refresh','14px')+'</button><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></div></td></tr>';
       }).join('') : '<tr><td colspan="10"><div class="empty-state">No archived requests.</div></td></tr>')
     + '</tbody></table></div>';
