@@ -46,3 +46,17 @@ that was not available in this environment, so those results are **not verified*
 ## Not yet run
 
 Tests needing a `*_test` MySQL database (items 14, 15, 16, 29 and others), and `ocr_evaluation_test.php`.
+
+## Update: fixes on this branch
+
+Local results after the fixes (non-database tests only):
+
+- `staff_ops_refinements_test.php`: 58/58. Added the phone display helper (`phLocalMobile`) to the internal page; the test now extracts the helpers it uses. Two checks were updated to match current code (`Released` is a valid status; Approve is rendered by `dcDecisionHtml`).
+- `ai_document_analysis_test.php`: 299/299. The test fixture had no issue date for the tax declaration, so the date rule correctly returned `cannot_verify`. The fixture now has a current issue date; the rule is unchanged.
+- `ai_retry_timeouts_test.php`: 125/125, with 3 checks skipped. Permission-based checks cannot fail as root, so they now report SKIP when run as root. Run as a regular user to exercise them.
+- `ai_remote_pull_test.php`: 36/36, with 1 check skipped for the same reason (A35).
+- `ocr_scenarios_test.php`: 76/76. The temp-folder check now counts only folders created by this run.
+- `ocr_service_test.php`: 85/85. A stale stat cache caused a false failure; `clearstatcache()` added.
+
+Open: `announcement_roles_ui_test.php` (4 checks). The test expects Admin to see every announcement with a read-only View button. The page deliberately shows Admin only published announcements in the staff-style list. This needs a product decision.
+Not verified: tests needing a `*_test` MySQL database, and `ocr_evaluation_test.php`.
