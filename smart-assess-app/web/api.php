@@ -541,6 +541,64 @@ function sa_register_client(array $data): array
  * DocumentRequirements and OCR: strictly smaller than 5 MB, and a real file
  * type allowed for that document (IDs and the authorization letter: JPG/PNG).
  */
+/* Blur check for uploaded photos. Sharpness is the variance of a Laplacian edge filter on the grey image,
+   scaled to at most 800 px wide. Blurry photos of text score low (the repo's blurry sample scores about 4,
+   its clear sample about 3,800). Returns null when the image is sharp enough or cannot be measured
+   (no GD support, not a readable image). Threshold tuned on those samples; re-check on real photos. */
+const SA_MIN_IMAGE_SHARPNESS = 100.0;
+
+function sa_image_sharpness(string $path): ?float
+{
+    if (!extension_loaded('gd')) {
+        return null;
+    }
+    $info = @getimagesize($path);
+    if (!is_array($info)) {
+        return null;
+    }
+    $img = match ($info[2] ?? 0) {
+        IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+        IMAGETYPE_PNG => @imagecreatefrompng($path),
+        IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+        default => false,
+    };
+    if (!$img) {
+        return null;
+    }
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $scale = min(1, 800 / max($w, 1));
+    $nw = max(3, (int) ($w * $scale));
+    $nh = max(3, (int) ($h * $scale));
+    $small = imagecreatetruecolor($nw, $nh);
+    imagecopyresampled($small, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    imagefilter($small, IMG_FILTER_GRAYSCALE);
+    $sum = 0.0;
+    $sumSquares = 0.0;
+    $count = 0;
+    for ($y = 1; $y < $nh - 1; $y++) {
+        for ($x = 1; $x < $nw - 1; $x++) {
+            $c = 4 * (imagecolorat($small, $x, $y) & 0xFF)
+                - (imagecolorat($small, $x - 1, $y) & 0xFF) - (imagecolorat($small, $x + 1, $y) & 0xFF)
+                - (imagecolorat($small, $x, $y - 1) & 0xFF) - (imagecolorat($small, $x, $y + 1) & 0xFF);
+            $sum += $c;
+            $sumSquares += $c * $c;
+            $count++;
+        }
+    }
+    return $count > 0 ? $sumSquares / $count - ($sum / $count) ** 2 : 0.0;
+}
+
+function sa_blur_refusal(string $path): ?string
+{
+    $sharpness = sa_image_sharpness($path);
+    if ($sharpness === null || $sharpness >= SA_MIN_IMAGE_SHARPNESS) {
+        return null;
+    }
+    return 'This photo is too blurry to be read reliably. Retake it in good light, hold the phone steady, '
+        . 'keep the whole document in focus, and upload it again.';
+}
+
 function sa_validate_upload(array $file, string $key): array
 {
     $allowedForKey = DocumentRequirements::allowedMimeTypes($key);
@@ -598,6 +656,11 @@ function sa_validate_upload(array $file, string $key): array
             throw new SaHttpException(422,
                 'This photo\'s resolution is too high for automatic processing (over 25 megapixels). '
                 . 'Please retake it at a lower resolution or crop it closer to the document, keeping the text sharp, and upload it again.');
+        }
+        // A blurry photo cannot be read, so the request is not accepted until a sharp one is uploaded.
+        $blurry = sa_blur_refusal((string) $file['tmp_name']);
+        if ($blurry !== null) {
+            throw new SaHttpException(422, $blurry);
         }
     }
     return [$original, $mime, $size, $allowed[$mime]];
