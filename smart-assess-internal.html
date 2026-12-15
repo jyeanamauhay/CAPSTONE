@@ -3177,7 +3177,7 @@ function archiveDeleteDate(r){
 function renderStaffArchives(acct){
   var list = state.archivedRequests || [];
   return '<div class="page-head"><div><h1>Archives</h1><p>Archived requests are hidden from the active lists. Restore a request to return it to its list. Archived requests are deleted permanently 30 days after archiving, or sooner if you choose Delete permanently.</p></div></div>'
-    + '<div class="table-wrap"><table class="has-actions archive-table"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
+    + '<div class="table-wrap"><table class="has-actions archive-table"><thead><tr><th>Reference No.</th><th>Applicant</th><th>Type</th><th>Status</th><th>Date Submitted</th><th>Archived</th><th>Archived By</th><th>Deleted After</th><th class="archive-cell">Delete</th><th class="actions-cell">Actions</th></tr></thead><tbody>'
     + (list.length ? list.map(function(r){
         return '<tr><td class="cell-name" data-label="Reference No.">'+esc(r.id)+'</td>'
           + '<td data-label="Applicant">'+esc(r.applicant)+'</td>'
@@ -3187,8 +3187,9 @@ function renderStaffArchives(acct){
           + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
           + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
           + '<td data-label="Deleted After">'+esc(archiveDeleteDate(r))+'</td>'
+          + '<td class="archive-cell" data-label="Delete"></td>'
           + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button archive-icon-btn" data-action="restore-request" data-id="'+esc(r.id)+'" title="Restore" aria-label="Restore request '+esc(r.id)+'">'+ic('refresh','14px')+'</button><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></div></td></tr>';
-      }).join('') : '<tr><td colspan="9"><div class="empty-state">No archived requests.</div></td></tr>')
+      }).join('') : '<tr><td colspan="10"><div class="empty-state">No archived requests.</div></td></tr>')
     + '</tbody></table></div>';
 }
 
