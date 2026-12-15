@@ -551,6 +551,15 @@
       internalSuccess(actionName === 'start-processing' ? 'start_processing' : 'complete_processing', {
         id: processId
       }, undefined, actionName === 'start-processing' ? 'document-check' : undefined);
+    } else if (actionName === 'archive-request' || actionName === 'restore-request') {
+      // Archive (Staff) hides a request from the active lists; Restore returns it. Nothing is deleted.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var archiveId = internalAction.getAttribute('data-id');
+      if (actionName === 'archive-request' && !window.confirm('Archive this request? It moves to Archives and can be restored there. Nothing is deleted.')) {
+        return;
+      }
+      internalSuccess(actionName === 'archive-request' ? 'archive_request' : 'restore_request', { id: archiveId });
     } else if (actionName === 'dc-decide') {
       // Document Review decision (Staff): record the review when the check finished, set the status
       // (Rejected or Out for Release), then open Send Updates with the matching draft.

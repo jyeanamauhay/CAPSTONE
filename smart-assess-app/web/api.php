@@ -319,6 +319,8 @@ function sa_normalize_bridge_request(array $data): array
             'send_notification',
             'start_processing',
             'complete_processing',
+            'archive_request',
+            'restore_request',
         ], true) &&
         isset($data['id'])) {
         $bridgeId = trim((string) $data['id']);
@@ -1302,6 +1304,61 @@ function sa_document_request_choice(mixed $value, string $what, string $which = 
     $name = $what === 'type' ? 'document type' : 'purpose';
     throw new SaHttpException(422, $which . ($empty ? 'Select a ' . $name . '.' : 'Select a ' . $name . ' from the list.')
         . ($empty ? '' : ' If the list on your page looks different, reload the page and try again.'));
+}
+
+/**
+ * Staff archive or restore a request (Document Request or Land Transfer). Archiving hides the request from the
+ * active lists; nothing is deleted, and its files and history stay in Archives. A request being processed
+ * cannot be archived. Every change is recorded in the audit log.
+ */
+function sa_set_request_archived(array $data, bool $archive): array
+{
+    $user = sa_internal_or_fail(['STAFF']);
+    $id = filter_var($data['request_id'] ?? null, FILTER_VALIDATE_INT);
+    if (!$id && isset($data['request_ref'])) {
+        $lookup = sa_db()->prepare('SELECT id FROM requests WHERE reference_no = :ref');
+        $lookup->execute(['ref' => strtoupper((string) $data['request_ref'])]);
+        $id = filter_var($lookup->fetchColumn(), FILTER_VALIDATE_INT);
+    }
+    if (!$id) {
+        throw new SaHttpException(422);
+    }
+    $pdo = sa_db();
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT id, reference_no, status, archived_at FROM requests WHERE id = :id FOR UPDATE');
+        $lock->execute(['id' => $id]);
+        $request = $lock->fetch(PDO::FETCH_ASSOC);
+        if (!$request) {
+            throw new SaHttpException(404);
+        }
+        $isArchived = $request['archived_at'] !== null;
+        if ($archive) {
+            if ($isArchived) {
+                throw new SaHttpException(422, 'This request is already in Archives.');
+            }
+            if ($request['status'] === 'Processing') {
+                throw new SaHttpException(422, 'This request is being processed. Finish processing before archiving it.');
+            }
+            $pdo->prepare('UPDATE requests SET archived_at = NOW(), archived_by_name = :name, restored_at = NULL, restored_by_name = NULL WHERE id = :id')
+                ->execute(['name' => (string) $user['name'], 'id' => $id]);
+            sa_audit('staff', (int) $user['id'], (string) $user['name'], 'Request archived', (string) $request['reference_no']);
+        } else {
+            if (!$isArchived) {
+                throw new SaHttpException(422, 'This request is not in Archives.');
+            }
+            $pdo->prepare('UPDATE requests SET archived_at = NULL, restored_at = NOW(), restored_by_name = :name WHERE id = :id')
+                ->execute(['name' => (string) $user['name'], 'id' => $id]);
+            sa_audit('staff', (int) $user['id'], (string) $user['name'], 'Request restored from Archives', (string) $request['reference_no']);
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+    return ['request_id' => $id, 'archived' => $archive];
 }
 
 function sa_update_request_status(array $data): array
@@ -3667,6 +3724,8 @@ try {
         })(),
         'update_request_status' => sa_update_request_status($data),
         'start_processing' => sa_start_request_processing($data),
+        'archive_request' => sa_set_request_archived($data, true),
+        'restore_request' => sa_set_request_archived($data, false),
         'complete_processing' => sa_complete_request_processing($data),
         'send_notification' => sa_send_notification($data),
         'lookup_request_owner' => sa_lookup_request_owner($data),

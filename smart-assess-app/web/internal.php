@@ -29,6 +29,8 @@ $page['accounts'] = array_map(
 $page['archivedAccounts'] = array_map($toAccount, $page['archives'] ?? []);
 $page['docRequests'] = [];
 $page['landRequests'] = [];
+// Archived requests (Staff only): hidden from the active lists, restorable from Archives.
+$page['archivedRequests'] = [];
 // Full submitted details and the uploaded-file list are sent to staff only
 // (the only role with the request pages). Files are opened through
 // request-file.php by document ID + reference; storage paths never leave PHP.
@@ -151,7 +153,22 @@ foreach ($page['requests'] ?? [] as $request) {
             ?? ['eligible' => false, 'reason' => AiVerification::INELIGIBLE_NOT_ENABLED, 'effectiveFrom' => null];
     }
     $requestByReference[$reference] = $record;
-    if ($request['flow'] === 'docreq') {
+    if ($request['archived_at'] !== null) {
+        if ($isStaffViewer) {
+            $page['archivedRequests'][] = [
+                'id' => $reference,
+                'requestId' => $requestId,
+                'flow' => $record['flow'],
+                'applicant' => $record['applicant'],
+                'submitted' => $record['submitted'],
+                'status' => $record['status'],
+                'docType' => $record['docType'],
+                'transferType' => $record['transferType'],
+                'archivedAt' => (string) $request['archived_at'],
+                'archivedBy' => (string) ($request['archived_by_name'] ?? ''),
+            ];
+        }
+    } elseif ($request['flow'] === 'docreq') {
         $page['docRequests'][] = $record;
     } else {
         $page['landRequests'][] = $record;
