@@ -1506,7 +1506,7 @@ function getRequirementChecklist(flow, fd){
 function checklistIsComplete(items){ return items.every(function(i){ return i.status==='ok'; }); }
 function validateUploads(flow, fd, errors){
   getRequirementChecklist(flow, fd).forEach(function(item){
-    if(item.status==='missing') errors[item.key] = item.label+' upload is required.';
+    if(item.status==='missing') errors[item.key] = state.errors[item.key]===BLUR_MESSAGE ? BLUR_MESSAGE : item.label+' upload is required.';
     else if(item.status==='flagged') errors[item.key] = 'This file cannot be accepted here. Upload a '+fileTypesFor(item.key)+' file smaller than '+(Math.floor(uploadLimitBytes() / (1024*1024)) || 5)+' MB.';
   });
   // The same photo chosen for both sides (same name and size) is not the back of the ID.
