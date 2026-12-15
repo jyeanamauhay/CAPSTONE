@@ -218,8 +218,13 @@ mkdir($work . '/la-locked', 0500);
 $laCannot = AiRemoteMonitor::note('unauthenticated', $work . '/la-locked/monitor', 2_000_000);
 chmod($work . '/la-locked', 0700);
 ini_set('error_log', (string) $laPrevious);
-$check('A35 L-A: a folder that cannot be created fails closed (not counted, "monitor: unavailable" logged, ready() false)',
-    $laCannot === false && !AiRemoteMonitor::ready('relative/path') && str_contains((string) file_get_contents($laLog), 'monitor: unavailable'));
+if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+    // Root ignores folder permissions, so a 0500 folder can still be written to; run this check as a regular user.
+    echo "SKIP  A35 L-A: running as root, which ignores folder permissions\n";
+} else {
+    $check('A35 L-A: a folder that cannot be created fails closed (not counted, "monitor: unavailable" logged, ready() false)',
+        $laCannot === false && !AiRemoteMonitor::ready('relative/path') && str_contains((string) file_get_contents($laLog), 'monitor: unavailable'));
+}
 $check('A36 L-A: the default monitoring folder is application-owned (logs/ai-remote-monitor), never the shared temporary folder',
     str_ends_with(AiRemoteMonitor::defaultDirectory(), '/smart-assess-app/logs/ai-remote-monitor') && !str_contains($queueSource . (string) file_get_contents($app . '/app/services/AiRemoteQueue.php'), 'sys_get_temp_dir()'));
 
