@@ -169,7 +169,7 @@
   .table-wrap:has(table.archive-table){ overflow-x:auto; }
   .table-wrap table.archive-table{ table-layout:auto; }
   .table-wrap table.archive-table td:not(.actions-cell){ white-space:normal; overflow-wrap:anywhere; text-overflow:clip; }
-  .table-wrap table.archive-table th.actions-cell, .table-wrap table.archive-table td.actions-cell{ width:auto; min-width:260px; }
+  .table-wrap table.archive-table th.actions-cell, .table-wrap table.archive-table td.actions-cell{ width:96px; min-width:96px; text-align:center; }
   .table-wrap table.archive-table .actions-container{ flex-wrap:wrap; }
   .table-wrap table.has-actions th.actions-cell, .table-wrap table.has-actions td.actions-cell{ width:420px; min-width:420px; }
   .table-wrap table.staff-request-table{ table-layout:fixed; }
@@ -3187,7 +3187,7 @@ function renderStaffArchives(acct){
           + '<td data-label="Archived">'+esc(fmtDateTime(r.archivedAt))+'</td>'
           + '<td data-label="Archived By">'+esc(r.archivedBy || '')+'</td>'
           + '<td data-label="Deleted After">'+esc(archiveDeleteDate(r))+'</td>'
-          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button" data-action="restore-request" data-id="'+esc(r.id)+'">Restore</button><button type="button" class="icon-btn action-button" data-action="delete-request-permanent" data-id="'+esc(r.id)+'">Delete permanently</button></div></td></tr>';
+          + '<td class="actions-cell"><div class="actions-container"><button type="button" class="icon-btn action-button archive-icon-btn" data-action="restore-request" data-id="'+esc(r.id)+'" title="Restore" aria-label="Restore request '+esc(r.id)+'">'+ic('refresh','14px')+'</button><button type="button" class="icon-btn danger action-button archive-icon-btn" data-action="delete-request-permanent" data-id="'+esc(r.id)+'" title="Delete permanently" aria-label="Delete request '+esc(r.id)+' permanently">'+ic('trash','14px')+'</button></div></td></tr>';
       }).join('') : '<tr><td colspan="9"><div class="empty-state">No archived requests.</div></td></tr>')
     + '</tbody></table></div>';
 }
