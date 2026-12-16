@@ -1179,6 +1179,20 @@
 <div id="app"><main class="wrap static-home"><h1>SMART ASSESS</h1><p><strong>Municipal Assessor’s Office of Mabini, Batangas</strong></p><p>Municipal Hall, Poblacion, Mabini, Batangas, Philippines. Phone: 0998-9695-966. Email: mao.smartassess@gmail.com</p><nav class="static-legal" aria-label="Legal"><a href="/privacy-policy.php">Privacy Policy</a><a href="/terms.php">Terms of Service</a></nav></main></div>
 
 <script>
+/* Text the applicant types is shown and stored in capitals as it is typed, so no Shift or Caps Lock is needed.
+   Email and other fields marked data-keep-case keep their case. Phone numbers are type="tel" and are not changed.
+   Runs in the capture phase, so the page's own input handlers receive the capitalised value. */
+document.addEventListener('input', function(event){
+  var el = event.target;
+  if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+  if (el.tagName === 'INPUT' && el.type !== 'text' && el.type !== 'search' && el.type !== '') return;
+  if (el.hasAttribute('data-keep-case') || el.closest('[data-keep-case]')) return;
+  var upper = el.value.toUpperCase();
+  if (upper === el.value) return;
+  var start = el.selectionStart, end = el.selectionEnd;
+  el.value = upper;
+  try { el.setSelectionRange(start, end); } catch (e) {}
+}, true);
 (function(){
 "use strict";
 
@@ -1856,7 +1870,7 @@ function renderStep1(){
       + '<div class="field"><label>Last Name<span class="req">*</span></label><input id="f-lastName" class="'+(inv('lastName')?'invalid':'')+'" type="text" value="'+esc(fd.lastName)+'" data-bind="lastName" placeholder="e.g. Dela Cruz">' + fieldError('lastName') + '</div>'
       + '<div class="field"><label>Middle Name</label><input id="f-middleName" type="text" value="'+esc(fd.middleName)+'" data-bind="middleName" placeholder="e.g. Santos"></div>'
       + '<div class="field"><label>Contact Number<span class="req">*</span></label><div class="contact-input"><span>+63</span><input id="f-contact" class="'+(inv('contact')?'invalid':'')+'" type="tel" value="'+esc(fd.contact.replace(/^\+63/,''))+'" data-bind="contact" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXXX"></div>' + fieldError('contact') + '</div>'
-      + '<div class="field" style="grid-column:1/-1"><label for="f-email">Email Address <span class="opt">(optional)</span></label><input id="f-email" class="'+(inv('email')?'invalid':'')+'" type="text" value="'+esc(fd.email)+'" data-bind="email" placeholder="e.g. juan.delacruz@gmail.com" aria-describedby="email-hint"><div class="field-hint" id="email-hint">Optional. Staff may use it to send you messages about your request.</div>' + fieldError('email') + '</div>'
+      + '<div class="field" style="grid-column:1/-1"><label for="f-email">Email Address <span class="opt">(optional)</span></label><input id="f-email" class="'+(inv('email')?'invalid':'')+'" type="text" data-keep-case value="'+esc(fd.email)+'" data-bind="email" placeholder="e.g. juan.delacruz@gmail.com" aria-describedby="email-hint"><div class="field-hint" id="email-hint">Optional. Staff may use it to send you messages about your request.</div>' + fieldError('email') + '</div>'
     + '</div>'
     + '<div class="section-divider"><span>Address Information</span></div>'
     + '<div class="field-grid">'
