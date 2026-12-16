@@ -1179,6 +1179,7 @@
 <div id="app"><main class="wrap static-home"><h1>SMART ASSESS</h1><p><strong>Municipal Assessor’s Office of Mabini, Batangas</strong></p><p>Municipal Hall, Poblacion, Mabini, Batangas, Philippines. Phone: 0998-9695-966. Email: mao.smartassess@gmail.com</p><nav class="static-legal" aria-label="Legal"><a href="/privacy-policy.php">Privacy Policy</a><a href="/terms.php">Terms of Service</a></nav></main></div>
 
 <script>
+(function(){
 /* Text the applicant types is shown and stored in capitals as it is typed, so no Shift or Caps Lock is needed.
    Email and other fields marked data-keep-case keep their case. Phone numbers are type="tel" and are not changed.
    Runs in the capture phase, so the page's own input handlers receive the capitalised value. */
@@ -1193,7 +1194,6 @@ document.addEventListener('input', function(event){
   el.value = upper;
   try { el.setSelectionRange(start, end); } catch (e) {}
 }, true);
-(function(){
 "use strict";
 
 /* ======================= Icons ======================= */
