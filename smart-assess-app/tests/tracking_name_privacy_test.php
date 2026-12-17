@@ -254,8 +254,16 @@ $browser = static function (?int $onPort = null) use (&$port, &$jars): object {
 $fixtures = sys_get_temp_dir() . '/sa-tracking-files-' . bin2hex(random_bytes(4));
 mkdir($fixtures, 0700);
 register_shutdown_function(static fn () => exec('rm -rf ' . escapeshellarg($fixtures)));
-$image = imagecreatetruecolor(30, 20);
-imagefill($image, 0, 0, imagecolorallocate($image, 20, 120, 60));
+// A sharp, high-contrast card so the blur check accepts it (it is a readable ID-like image).
+$image = imagecreatetruecolor(640, 400);
+imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+for ($y = 0; $y < 400; $y += 20) {
+    for ($x = 0; $x < 640; $x += 20) {
+        if ((intdiv($x, 20) + intdiv($y, 20)) % 2 === 0) {
+            imagefilledrectangle($image, $x, $y, $x + 19, $y + 19, imagecolorallocate($image, 0, 0, 0));
+        }
+    }
+}
 imagepng($image, $fixtures . '/id.png');
 
 // Made-up applicant. Everything in $private must never reach another browser.
